@@ -1,0 +1,289 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  BUYER
+  OWNER
+  AGENT
+  ADMIN
+}
+
+enum ListingStatus {
+  DRAFT
+  SUBMITTED
+  PENDING_APPROVAL
+  APPROVED
+  PUBLISHED
+  REJECTED
+  EXPIRED
+  SOLD
+  RENTED
+}
+
+enum TransactionType {
+  SALE
+  RENT
+}
+
+enum Furnishing {
+  UNFURNISHED
+  SEMIFURNISHED
+  FURNISHED
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  VISIT_SCHEDULED
+  CONVERTED
+  CLOSED
+}
+
+enum VisitStatus {
+  REQUESTED
+  APPROVED
+  RESCHEDULED
+  COMPLETED
+  CANCELLED
+  REJECTED
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  phone String? @unique
+  passwordHash String
+  role Role @default(BUYER)
+  emailVerified Boolean @default(false)
+  phoneVerified Boolean @default(false)
+  suspended Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  profile UserProfile?
+  agentProfile AgentProfile?
+  properties Property[]
+  favourites Favourite[]
+  enquiries Enquiry[]
+  visits PropertyVisit[]
+  payments Payment[]
+  notifications Notification[]
+}
+
+model UserProfile {
+  id String @id @default(cuid())
+  userId String @unique
+  avatarUrl String?
+  bio String?
+  address String?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AgentProfile {
+  id String @id @default(cuid())
+  userId String @unique
+  agencyName String
+  licenseNumber String?
+  yearsExperience Int?
+  verified Boolean @default(false)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model City {
+  id String @id @default(cuid())
+  name String @unique
+  slug String @unique
+  state String
+  localities Locality[]
+}
+
+model Locality {
+  id String @id @default(cuid())
+  name String
+  slug String
+  cityId String
+  city City @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  properties Property[]
+  @@unique([cityId, slug])
+}
+
+model Property {
+  id String @id @default(cuid())
+  title String
+  slug String @unique
+  description String
+  category String
+  transactionType TransactionType
+  price Int
+  monthlyRent Int?
+  securityDeposit Int?
+  address String
+  pinCode String
+  latitude Float?
+  longitude Float?
+  bhk Int?
+  bathrooms Int?
+  balconies Int?
+  carpetArea Float?
+  builtUpArea Float?
+  furnishing Furnishing @default(UNFURNISHED)
+  floorNumber Int?
+  totalFloors Int?
+  parking Int @default(0)
+  propertyAge Int?
+  status ListingStatus @default(DRAFT)
+  verified Boolean @default(false)
+  featured Boolean @default(false)
+  viewCount Int @default(0)
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id])
+  localityId String
+  locality Locality @relation(fields: [localityId], references: [id])
+  images PropertyImage[]
+  amenities PropertyAmenity[]
+  favourites Favourite[]
+  enquiries Enquiry[]
+  visits PropertyVisit[]
+  reports PropertyReport[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  @@index([status, transactionType, category])
+  @@index([price])
+  @@index([localityId])
+}
+
+model Amenity {
+  id String @id @default(cuid())
+  name String @unique
+  properties PropertyAmenity[]
+}
+
+model PropertyAmenity {
+  propertyId String
+  amenityId String
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  amenity Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+  @@id([propertyId, amenityId])
+}
+
+model PropertyImage {
+  id String @id @default(cuid())
+  propertyId String
+  url String
+  publicId String?
+  isCover Boolean @default(false)
+  sortOrder Int @default(0)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Favourite {
+  userId String
+  propertyId String
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  @@id([userId, propertyId])
+}
+
+model Enquiry {
+  id String @id @default(cuid())
+  propertyId String
+  userId String
+  message String
+  status EnquiryStatus @default(NEW)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages EnquiryMessage[]
+}
+
+model EnquiryMessage {
+  id String @id @default(cuid())
+  enquiryId String
+  senderId String
+  body String
+  createdAt DateTime @default(now())
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+}
+
+model PropertyVisit {
+  id String @id @default(cuid())
+  propertyId String
+  userId String
+  date DateTime
+  timeSlot String
+  status VisitStatus @default(REQUESTED)
+  notes String?
+  createdAt DateTime @default(now())
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  title String
+  body String
+  read Boolean @default(false)
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SubscriptionPlan {
+  id String @id @default(cuid())
+  name String
+  price Int
+  durationDays Int
+  features Json
+  payments Payment[]
+}
+
+model Subscription {
+  id String @id @default(cuid())
+  userId String
+  planId String
+  startsAt DateTime @default(now())
+  endsAt DateTime
+  active Boolean @default(true)
+}
+
+model Payment {
+  id String @id @default(cuid())
+  userId String
+  planId String?
+  amount Int
+  currency String @default("INR")
+  providerOrderId String?
+  providerPaymentId String?
+  status PaymentStatus @default(CREATED)
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan SubscriptionPlan? @relation(fields: [planId], references: [id])
+}
+
+model PropertyReport {
+  id String @id @default(cuid())
+  propertyId String
+  reporterId String
+  reason String
+  resolved Boolean @default(false)
+  createdAt DateTime @default(now())
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
